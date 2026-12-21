@@ -120,7 +120,7 @@ export function WorkloadBuilder() {
     useState<WorkloadFormOutputValues | null>(null);
   const [storageWarning, setStorageWarning] = useState<string | null>(null);
   const [saveLabel, setSaveLabel] = useState<string>("Saved locally");
-
+  const [isCloudReady, setIsCloudReady] = useState(false);
   const form = useForm<
     WorkloadFormInputValues,
     unknown,
@@ -149,53 +149,183 @@ export function WorkloadBuilder() {
   const watchedWorkloads = useWatch({ control, name: "workloads" });
 
   const lastSavedJsonRef = useRef<string | null>(null);
+  const cloudSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cloudSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const cloudSaveGenerationRef = useRef(0);
+  // Restore the newest available draft before enabling auto-save.
+useEffect(() => {
+  if (!isHydrated || hasRestoredRef.current) return;
 
-  // Restore saved local draft once on client mount before enabling auto-save.
-  useEffect(() => {
-    if (!isHydrated || hasRestoredRef.current) return;
-    hasRestoredRef.current = true;
+  let cancelled = false;
 
-    const draft = loadWorkloadDraft();
-    if (draft.status === "loaded") {
-      lastSavedJsonRef.current = JSON.stringify(draft.workloads);
-      reset({ workloads: draft.workloads });
-      if (draft.migratedMissingWaitShare) {
+  async function restoreDrafts() {
+    const localDraft = loadWorkloadDraft();
+
+    try {
+      const response = await fetch("/api/workloads/draft", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        throw new Error("Could not load your cloud draft.");
+      }
+
+      const cloudDraft: {
+        workloads: WorkloadFormInputValues["workloads"] | null;
+        updatedAt: string | null;
+      } = await response.json();
+
+      if (cancelled) return;
+
+      const localUpdatedAt =
+        localDraft.status === "loaded"
+          ? Date.parse(localDraft.updatedAt)
+          : 0;
+
+      const cloudUpdatedAt = cloudDraft.updatedAt
+        ? Date.parse(cloudDraft.updatedAt)
+        : 0;
+
+      if (
+        localDraft.status === "loaded" &&
+        localUpdatedAt > cloudUpdatedAt
+      ) {
+        reset({ workloads: localDraft.workloads });
+        lastSavedJsonRef.current = JSON.stringify(localDraft.workloads);
+        setSaveLabel("Local draft — syncing");
+      } else if (cloudDraft.workloads) {
+        reset({ workloads: cloudDraft.workloads });
+        lastSavedJsonRef.current = JSON.stringify(cloudDraft.workloads);
+
+        saveWorkloadDraft(
+          cloudDraft.workloads as WorkloadFormOutputValues["workloads"],
+        );
+
+        setSaveLabel("Saved to cloud");
+      } else if (localDraft.status === "loaded") {
+        reset({ workloads: localDraft.workloads });
+        lastSavedJsonRef.current = JSON.stringify(localDraft.workloads);
+        setSaveLabel("Local draft — syncing");
+      } else {
+        lastSavedJsonRef.current = JSON.stringify([]);
+        setSaveLabel("Saved to cloud");
+      }
+
+      if (localDraft.status === "invalid") {
+        toast.warning(localDraft.message);
+      }
+
+      if (localDraft.status === "loaded" && localDraft.migratedMissingWaitShare) {
         toast.info(
           "Updated your saved draft: requests that can wait up to 24h defaulted to 0%.",
         );
       }
-    } else if (draft.status === "invalid") {
-      lastSavedJsonRef.current = JSON.stringify([]);
-      toast.warning(draft.message);
-    } else {
-      lastSavedJsonRef.current = JSON.stringify([]);
-    }
-  }, [isHydrated, reset]);
 
-  // Persist every form update to localStorage after initial restoration.
+      setStorageWarning(null);
+      setIsCloudReady(true);
+    } catch {
+      if (cancelled) return;
+
+      if (localDraft.status === "loaded") {
+        reset({ workloads: localDraft.workloads });
+        lastSavedJsonRef.current = JSON.stringify(localDraft.workloads);
+        setSaveLabel("Offline — saved locally");
+      } else {
+        lastSavedJsonRef.current = JSON.stringify([]);
+        setSaveLabel("Offline — local recovery ready");
+      }
+
+      setStorageWarning("Cloud draft unavailable. Your browser draft is still available.");
+      setIsCloudReady(true);
+    }
+
+    hasRestoredRef.current = true;
+  }
+
+  void restoreDrafts();
+
+  return () => {
+    cancelled = true;
+  };
+}, [isHydrated, reset]);
+  // Persist locally immediately, then sync the latest draft to the cloud.
   useEffect(() => {
-    if (!isHydrated || !hasRestoredRef.current) return;
+    if (!isHydrated || !hasRestoredRef.current || !isCloudReady) return;
 
     const currentRows = (watchedWorkloads ?? []).map((row) => ({
       ...row,
       canWaitUpTo24hSharePercent: row.canWaitUpTo24hSharePercent ?? 0,
     })) as WorkloadFormOutputValues["workloads"];
+
     const serialized = JSON.stringify(currentRows);
     if (serialized === lastSavedJsonRef.current) return;
     lastSavedJsonRef.current = serialized;
 
-    const saveResult = saveWorkloadDraft(currentRows);
-    queueMicrotask(() => {
-      if (saveResult.ok) {
-        setStorageWarning(null);
-        setSaveLabel("Saved locally");
-      } else {
-        setStorageWarning(saveResult.message);
+    const localResult = saveWorkloadDraft(currentRows);
+
+    if (!localResult.ok) {
+      queueMicrotask(() => {
+        setStorageWarning(localResult.message);
         setSaveLabel("Not saved");
-      }
+      });
+      return;
+    }
+
+    queueMicrotask(() => {
+      setStorageWarning(null);
+      setSaveLabel("Saving to cloud…");
       setValidatedData(null);
     });
-  }, [isHydrated, watchedWorkloads]);
+
+    if (cloudSaveTimerRef.current) {
+      clearTimeout(cloudSaveTimerRef.current);
+    }
+
+    const generation = cloudSaveGenerationRef.current;
+
+    cloudSaveTimerRef.current = setTimeout(() => {
+      cloudSaveQueueRef.current = cloudSaveQueueRef.current
+        .catch(() => undefined)
+        .then(async () => {
+          if (generation !== cloudSaveGenerationRef.current) return;
+
+          try {
+            const response = await fetch("/api/workloads/draft", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ workloads: currentRows }),
+            });
+
+            if (!response.ok) {
+              throw new Error("Cloud save failed.");
+            }
+
+            if (generation === cloudSaveGenerationRef.current) {
+              setStorageWarning(null);
+              setSaveLabel("Saved to cloud");
+            }
+          } catch {
+            if (generation === cloudSaveGenerationRef.current) {
+              setStorageWarning(
+                "Cloud sync unavailable. Your latest draft is saved in this browser.",
+              );
+              setSaveLabel("Offline — saved locally");
+            }
+          } finally {
+            if (generation === cloudSaveGenerationRef.current) {
+
+            }
+          }
+        });
+    }, 800);
+
+    return () => {
+      if (cloudSaveTimerRef.current) {
+        clearTimeout(cloudSaveTimerRef.current);
+      }
+    };
+  }, [isHydrated, isCloudReady, watchedWorkloads]);
 
   function handleAddWorkload() {
     const currentRows = getValues("workloads") ?? [];
@@ -225,35 +355,77 @@ export function WorkloadBuilder() {
     toast.success(`Removed "${targetName}".`);
   }
 
-  function handleConfirmClearAll() {
+
+  async function handleConfirmClearAll() {
+    cloudSaveGenerationRef.current += 1;
+
+    if (cloudSaveTimerRef.current) {
+      clearTimeout(cloudSaveTimerRef.current);
+      cloudSaveTimerRef.current = null;
+    }
+
     lastSavedJsonRef.current = JSON.stringify([]);
     reset({ workloads: [] });
     clearWorkloadDraft();
+
     setConfirmClearAllOpen(false);
     setValidatedData(null);
     setStorageWarning(null);
-    setSaveLabel("Saved locally");
+    setSaveLabel("Clearing cloud draft…");
+
+    const generation = cloudSaveGenerationRef.current;
+
+    cloudSaveQueueRef.current = cloudSaveQueueRef.current
+      .catch(() => undefined)
+      .then(async () => {
+        if (generation !== cloudSaveGenerationRef.current) return;
+
+        try {
+          const response = await fetch("/api/workloads/draft", {
+            method: "DELETE",
+          });
+
+          if (!response.ok) {
+            throw new Error("Cloud draft deletion failed.");
+          }
+
+          if (generation === cloudSaveGenerationRef.current) {
+            setSaveLabel("Saved to cloud");
+            setStorageWarning(null);
+          }
+        } catch {
+          if (generation === cloudSaveGenerationRef.current) {
+            setSaveLabel("Cloud clear failed");
+            setStorageWarning(
+              "The browser draft was cleared, but the cloud draft could not be deleted.",
+            );
+          }
+        }
+      });
+
     toast.success("Cleared all workloads.");
   }
-
   function onValidSubmit(data: WorkloadFormOutputValues) {
-    lastSavedJsonRef.current = JSON.stringify(data.workloads);
     const saveResult = saveWorkloadDraft(data.workloads);
-    if (saveResult.ok) {
-      setStorageWarning(null);
-      setSaveLabel("Saved locally");
-    } else {
+
+    if (!saveResult.ok) {
       setStorageWarning(saveResult.message);
       setSaveLabel("Not saved");
+      return;
     }
 
     setValidatedData(data);
     toast.success(
-      `${data.workloads.length} ${data.workloads.length === 1 ? "workload" : "workloads"} validated and saved locally.`,
+      `${data.workloads.length} ${
+        data.workloads.length === 1 ? "workload" : "workloads"
+      } validated successfully.`,
     );
 
     window.requestAnimationFrame(() => {
-      summaryRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      summaryRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
     });
   }
 
@@ -429,8 +601,9 @@ export function WorkloadBuilder() {
                 </p>
               ) : (
                 <p className="pt-1 text-xs text-muted-foreground">
-                  Validated with Spendcy&apos;s workload schema and stored in
-                  your browser. No account or API keys required.
+                  Validated with Spendcy&apos;s workload schema. Drafts sync securely to
+                  the cloud, with browser storage available for recovery. No account or
+                  API keys required.
                 </p>
               )}
             </div>
@@ -501,7 +674,7 @@ export function WorkloadBuilder() {
               This removes all{" "}
               <span className="font-mono tabular-nums">{fields.length}</span>{" "}
               {fields.length === 1 ? "workload" : "workloads"} from this page
-              and clears your saved browser draft.
+              and clears your saved browser and cloud drafts.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
