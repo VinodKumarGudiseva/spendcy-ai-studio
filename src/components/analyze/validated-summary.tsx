@@ -1,0 +1,169 @@
+"use client";
+
+import { useState } from "react";
+import { CheckCircle2, Copy, Check } from "lucide-react";
+import { toast } from "sonner";
+import type { WorkloadInput } from "@/lib/validation/workloads";
+import {
+  formatQualityRequirementLabel,
+  formatTaskTypeLabel,
+  getModelByProviderAndId,
+  getProviderById,
+} from "@/lib/workloads/catalog";
+import { Button } from "@/components/ui/button";
+
+interface ValidatedSummaryProps {
+  data: WorkloadInput;
+  onDismiss: () => void;
+}
+
+const numberFormatter = new Intl.NumberFormat("en-US");
+
+export function ValidatedSummary({ data, onDismiss }: ValidatedSummaryProps) {
+  const [copied, setCopied] = useState(false);
+
+  const totalRequests = data.workloads.reduce(
+    (sum, item) => sum + item.monthlyRequestVolume,
+    0,
+  );
+
+  async function handleCopyJson() {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(data, null, 2));
+      setCopied(true);
+      toast.success("Validated workload JSON copied to clipboard.");
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Unable to access clipboard in this browser context.");
+    }
+  }
+
+  return (
+    <section
+      aria-labelledby="validated-summary-heading"
+      className="rounded-xl border border-border bg-card"
+    >
+      <div className="flex flex-col gap-4 border-b border-border px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+        <div className="flex items-start gap-3">
+          <CheckCircle2
+            className="mt-0.5 size-5 shrink-0 text-accent-foreground"
+            aria-hidden="true"
+          />
+          <div>
+            <h2
+              id="validated-summary-heading"
+              className="text-base font-semibold tracking-tight text-foreground"
+            >
+              Workload profile validated
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              <span className="font-mono tabular-nums">
+                {data.workloads.length}
+              </span>{" "}
+              {data.workloads.length === 1 ? "workload" : "workloads"}
+              <span aria-hidden="true"> · </span>
+              <span className="font-mono tabular-nums">
+                {numberFormatter.format(totalRequests)}
+              </span>{" "}
+              monthly requests
+              <span aria-hidden="true"> · </span>
+              Saved locally in this browser
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleCopyJson}
+            className="min-h-10 px-3 sm:min-h-9"
+          >
+            {copied ? (
+              <Check className="size-3.5" aria-hidden="true" />
+            ) : (
+              <Copy className="size-3.5" aria-hidden="true" />
+            )}
+            <span>{copied ? "Copied" : "Copy JSON"}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onDismiss}
+            className="min-h-10 px-3 sm:min-h-9"
+          >
+            Hide summary
+          </Button>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[760px] border-collapse text-left text-sm">
+          <thead>
+            <tr className="border-b border-border text-xs font-medium text-muted-foreground">
+              <th className="px-5 py-3 sm:px-6">Workload</th>
+              <th className="px-4 py-3">Provider &amp; model</th>
+              <th className="px-4 py-3 text-right">Requests / mo</th>
+              <th className="px-4 py-3 text-right">Tokens (in / out)</th>
+              <th className="px-4 py-3">Task &amp; quality</th>
+              <th className="px-4 py-3 text-right">Prefix %</th>
+              <th className="px-4 py-3 text-right">Batch %</th>
+              <th className="px-5 py-3 text-right sm:px-6">Wait &le;24h %</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-border/70">
+            {data.workloads.map((item) => {
+              const provider = getProviderById(item.providerId);
+              const model = getModelByProviderAndId(item.providerId, item.modelId);
+              return (
+                <tr key={item.id} className="hover:bg-muted/40">
+                  <td className="px-5 py-3.5 font-medium text-foreground sm:px-6">
+                    {item.name}
+                  </td>
+                  <td className="px-4 py-3.5 text-muted-foreground">
+                    <span className="text-foreground">
+                      {provider?.name ?? item.providerId}
+                    </span>
+                    <span aria-hidden="true"> · </span>
+                    <span>{model?.name ?? item.modelId}</span>
+                  </td>
+                  <td className="px-4 py-3.5 text-right font-mono tabular-nums text-foreground">
+                    {numberFormatter.format(item.monthlyRequestVolume)}
+                  </td>
+                  <td className="px-4 py-3.5 text-right font-mono tabular-nums text-muted-foreground">
+                    {numberFormatter.format(item.averageInputTokensPerRequest)} /{" "}
+                    {numberFormatter.format(item.averageOutputTokensPerRequest)}
+                  </td>
+                  <td className="px-4 py-3.5 text-muted-foreground">
+                    <span>{formatTaskTypeLabel(item.taskType)}</span>
+                    <span aria-hidden="true"> · </span>
+                    <span>
+                      {formatQualityRequirementLabel(item.qualityRequirement)}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3.5 text-right font-mono tabular-nums text-foreground">
+                    {item.repeatedInputPrefixSharePercent}%
+                  </td>
+                  <td className="px-4 py-3.5 text-right font-mono tabular-nums text-foreground">
+                    {item.batchEligibleSharePercent}%
+                  </td>
+                  <td className="px-5 py-3.5 text-right font-mono tabular-nums text-foreground sm:px-6">
+                    {item.canWaitUpTo24hSharePercent}%
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="border-t border-border bg-muted/30 px-5 py-3.5 text-xs text-muted-foreground sm:px-6">
+        Input validated against Spendcy&apos;s workload schema with all fields
+        preserved. Cost calculation and optimization analysis are not executed in
+        this intake step.
+      </div>
+    </section>
+  );
+}
