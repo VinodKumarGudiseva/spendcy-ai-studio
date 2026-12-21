@@ -12,7 +12,7 @@ import type { BillingVariantSelection } from "@/lib/cost-engine/types";
 const policy = { verificationMaxAgeDays: 30 };
 
 function workload(overrides: Partial<WorkloadLine> = {}): WorkloadLine {
-  return { id: "pricing-test", name: "Pricing test", providerId: "anthropic", modelId: "claude-fable-5-2", monthlyRequestVolume: 11, averageInputTokensPerRequest: 1000, averageOutputTokensPerRequest: 100, taskType: "chat", qualityRequirement: "good_enough", repeatedInputPrefixSharePercent: 50, batchEligibleSharePercent: 50, ...overrides };
+  return { id: "pricing-test", name: "Pricing test", providerId: "anthropic", modelId: "claude-fable-5-2", monthlyRequestVolume: 11, averageInputTokensPerRequest: 1000, averageOutputTokensPerRequest: 100, taskType: "chat", qualityRequirement: "good_enough", repeatedInputPrefixSharePercent: 50, batchEligibleSharePercent: 50, canWaitUpTo24hSharePercent: 0, ...overrides };
 }
 
 function inputFor(item = workload(), selectedCandidate?: C3SelectedRoutingCandidate, billingVariantSelections?: readonly BillingVariantSelection[], easyVolume = 4): C4CalculationInput {

@@ -17,7 +17,7 @@ function workload(overrides: Partial<WorkloadLine> = {}): WorkloadLine {
     id: "w1", name: "Workload", providerId: "openai", modelId: "gpt-4.1-mini",
     monthlyRequestVolume: 11, averageInputTokensPerRequest: 10, averageOutputTokensPerRequest: 2,
     taskType: "chat", qualityRequirement: "good_enough", repeatedInputPrefixSharePercent: 51,
-    batchEligibleSharePercent: 50, ...overrides,
+    batchEligibleSharePercent: 50, canWaitUpTo24hSharePercent: 0, ...overrides,
   };
 }
 

@@ -34,6 +34,7 @@ function workload(overrides: Partial<WorkloadLine> = {}): WorkloadLine {
     qualityRequirement: "good_enough",
     repeatedInputPrefixSharePercent: 0,
     batchEligibleSharePercent: 0,
+    canWaitUpTo24hSharePercent: 0,
     ...overrides,
   };
 }

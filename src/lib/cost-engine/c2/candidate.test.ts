@@ -58,6 +58,7 @@ const targetWorkload = (
   qualityRequirement: "good_enough",
   repeatedInputPrefixSharePercent: 40,
   batchEligibleSharePercent: 25,
+  canWaitUpTo24hSharePercent: 0,
   ...overrides,
 });
 

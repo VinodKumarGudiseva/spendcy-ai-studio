@@ -419,6 +419,7 @@ export const WorkloadLineSchema = z.object({
   qualityRequirement: QualityRequirementSchema,
   repeatedInputPrefixSharePercent: percentageSchema,
   batchEligibleSharePercent: percentageSchema,
+  canWaitUpTo24hSharePercent: percentageSchema.default(0),
 });
 
 export const WorkloadCollectionSchema = z
