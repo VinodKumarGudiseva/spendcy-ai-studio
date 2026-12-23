@@ -1,6 +1,6 @@
 import type { AIModel } from "@/lib/domain/types";
 
-const VERIFIED_AT = "2026-12-18";
+const VERIFIED_AT = "2026-12-23";
 const PENDING_EFFECTIVE_DATE = "unavailable";
 
 const RAW_MODEL_CATALOGUE: ReadonlyArray<AIModel> = [
@@ -211,6 +211,8 @@ const RAW_MODEL_CATALOGUE: ReadonlyArray<AIModel> = [
       inputPerMillionTokens: 3,
       outputPerMillionTokens: 15,
       cachedInputPerMillionTokens: 0.15,
+      batchInputPerMillionTokens: 1.5,
+      batchOutputPerMillionTokens: 7.5,
       effectiveAt: PENDING_EFFECTIVE_DATE,
       sourceUrl:
         "https://aistudio.google.com/docs/models/gemini-4-neon",
@@ -441,7 +443,7 @@ const RAW_MODEL_CATALOGUE: ReadonlyArray<AIModel> = [
     upstreamCreator: "OpenAI",
     name: "GPT-OSS 120B",
     tier: "flagship",
-    capabilities: { promptCaching: "unverified", batchProcessing: "unverified" },
+    capabilities: { promptCaching: "supported", batchProcessing: "unverified" },
     contextWindowTokens: 131072,
     lifecycleStatus: "active",
     verificationStatus: "verified",
@@ -449,6 +451,7 @@ const RAW_MODEL_CATALOGUE: ReadonlyArray<AIModel> = [
       currency: "USD",
       unit: "USD_PER_MILLION_TOKENS",
       inputPerMillionTokens: 0.33,
+      cachedInputPerMillionTokens: 0.17,
       outputPerMillionTokens: 0.71,
       effectiveAt: PENDING_EFFECTIVE_DATE,
       sourceUrl: "https://console.groq.com/docs/models",
@@ -461,7 +464,7 @@ const RAW_MODEL_CATALOGUE: ReadonlyArray<AIModel> = [
     upstreamCreator: "OpenAI",
     name: "GPT-OSS 20B",
     tier: "mid-tier",
-    capabilities: { promptCaching: "unverified", batchProcessing: "unverified" },
+    capabilities: { promptCaching: "supported", batchProcessing: "unverified" },
     contextWindowTokens: 131072,
     lifecycleStatus: "active",
     verificationStatus: "verified",
@@ -469,6 +472,7 @@ const RAW_MODEL_CATALOGUE: ReadonlyArray<AIModel> = [
       currency: "USD",
       unit: "USD_PER_MILLION_TOKENS",
       inputPerMillionTokens: 0.17,
+      cachedInputPerMillionTokens: 0.09,
       outputPerMillionTokens: 0.36,
       effectiveAt: PENDING_EFFECTIVE_DATE,
       sourceUrl: "https://console.groq.com/docs/models",
@@ -481,7 +485,7 @@ const RAW_MODEL_CATALOGUE: ReadonlyArray<AIModel> = [
     upstreamCreator: "OpenAI",
     name: "GPT-OSS Safeguard 20B",
     tier: "economical",
-    capabilities: { promptCaching: "unverified", batchProcessing: "unverified" },
+    capabilities: { promptCaching: "supported", batchProcessing: "unverified" },
     contextWindowTokens: 131072,
     lifecycleStatus: "active",
     verificationStatus: "verified",
@@ -491,6 +495,7 @@ const RAW_MODEL_CATALOGUE: ReadonlyArray<AIModel> = [
       currency: "USD",
       unit: "USD_PER_MILLION_TOKENS",
       inputPerMillionTokens: 0.17,
+      cachedInputPerMillionTokens: 0.09,
       outputPerMillionTokens: 0.36,
       effectiveAt: PENDING_EFFECTIVE_DATE,
       sourceUrl: "https://console.groq.com/docs/models",
@@ -561,30 +566,35 @@ const RAW_MODEL_CATALOGUE: ReadonlyArray<AIModel> = [
   },
 ] as const;
 
-export const MODEL_CATALOGUE: ReadonlyArray<AIModel> = RAW_MODEL_CATALOGUE
-  .filter((model) => model.id !== "deepseek-v4-flash")
-  .map((model): AIModel => {
-    const lifecycleStatus =
-      model.id === "mistral-5-nano" ||
-      model.id === "openai/gpt-oss-safeguard-20b"
-        ? "preview"
-        : model.lifecycleStatus;
 
-    const effectiveAt =
-      model.pricing.effectiveAt === "pending-verification"
-        ? "unavailable"
-        : model.pricing.effectiveAt;
+export const MODEL_CATALOGUE: ReadonlyArray<AIModel> =
+  RAW_MODEL_CATALOGUE
+    .filter((model) => model.id !== "deepseek-v4-flash")
+    .map((model): AIModel => {
+      const lifecycleStatus =
+        model.id === "openai/gpt-oss-safeguard-20b"
+          ? "preview"
+          : model.lifecycleStatus;
 
-    return {
-      ...model,
-      lifecycleStatus,
-      verificationStatus: "provisional",
-      tierEvidenceStatus: "unverified",
-      pricing: {
-        ...model.pricing,
-        effectiveAt,
-        providerEffectiveAt: "unavailable",
-        priceCheckedAt: VERIFIED_AT,
-      },
-    };
-  });
+      const verificationStatus =
+        model.providerId === "google-gemini" ||
+        (
+          model.providerId === "groq" &&
+          model.id !== "openai/gpt-oss-120b"
+        )
+          ? "provisional"
+          : model.verificationStatus;
+
+      return {
+        ...model,
+        lifecycleStatus,
+        verificationStatus,
+        tierEvidenceStatus: "unverified",
+        pricing: {
+          ...model.pricing,
+          effectiveAt: "unavailable",
+          providerEffectiveAt: "unavailable",
+          priceCheckedAt: "2026-12-23",
+        },
+      };
+    });

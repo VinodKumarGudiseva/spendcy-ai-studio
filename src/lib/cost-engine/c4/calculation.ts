@@ -404,7 +404,13 @@ export function calculateC4PhaseB(input: C4CalculationInput): C4PhaseBCalculatio
   const snapshot = parsed.data as unknown as C4CalculationInput;
   const routeBuild = constructC4RouteSegments({ baselineInput: snapshot.baselineInput, baseline: snapshot.baseline, routing: snapshot.routing });
   if (routeBuild.status !== "success") return { status: "disabled", reason: routeBuild.message, warnings: [] };
-  const priceResolution = resolveC4RoutePricing(snapshot);
+  const priceResolution = resolveC4RoutePricing({
+    baselineInput: snapshot.baselineInput,
+    baseline: snapshot.baseline,
+    routing: snapshot.routing,
+    asOfDate: snapshot.asOfDate,
+    freshnessPolicy: snapshot.freshnessPolicy,
+  });
   if (priceResolution.status !== "resolved") return { status: "disabled", reason: priceResolution.reason, warnings: [...priceResolution.warnings] };
   const c1ByWorkload = new Map(snapshot.baseline.lineResults.map((line) => [line.workloadId, line.monthlyCostCents]));
   const c3ByWorkload = new Map(snapshot.routing.workloadResults.map((line) => [line.workloadId, line.routedCostCents]));

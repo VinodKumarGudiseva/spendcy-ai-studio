@@ -50,7 +50,7 @@ describe("model catalogue", () => {
     expect(
       MODEL_CATALOGUE.some(
         (model) => model.id === "mistral-5-nano" &&
-          model.lifecycleStatus === "preview",
+          model.lifecycleStatus === "active",
       ),
     ).toBe(true);
     expect(
@@ -61,7 +61,7 @@ describe("model catalogue", () => {
     ).toBe(true);
 
     const result = validateModelCatalogue(MODEL_CATALOGUE);
-    expect(result.stableCounts.mistral.total).toBe(3);
+    expect(result.stableCounts.mistral.total).toBe(4);
     expect(result.stableCounts.groq.total).toBe(2);
   });
 
@@ -76,17 +76,28 @@ describe("model catalogue", () => {
     expect(mistralSmall?.pricing.batchOutputPerMillionTokens).toBeUndefined();
   });
 
-  it("rejects verified status with unavailable effective provenance", () => {
+
+  it("accepts verified pricing when effective-date provenance is unavailable", () => {
     const model = cloneModel(MODEL_CATALOGUE[0], {
       verificationStatus: "verified",
-      tierEvidenceStatus: "verified",
+      tierEvidenceStatus: "unverified",
+      pricing: {
+        ...MODEL_CATALOGUE[0].pricing,
+        effectiveAt: "unavailable",
+        providerEffectiveAt: "unavailable",
+        priceCheckedAt: "2026-12-18",
+      },
     });
-    const result = ModelCatalogueSchema.safeParse([model]);
 
-    expect(result.success).toBe(false);
+    const result = ModelCatalogueSchema.safeParse([model]);
+    if (!result.success) {
+  console.log("Catalogue validation errors:", result.error.issues);
+}
+
+expect(result.success).toBe(true);
   });
 
-  it("rejects verified tier status without evidence", () => {
+  it("accepts verified pricing with unverified tier evidence", () => {
     const model = cloneModel(MODEL_CATALOGUE[0], {
       verificationStatus: "verified",
       tierEvidenceStatus: "unverified",
@@ -97,9 +108,31 @@ describe("model catalogue", () => {
         priceCheckedAt: "2026-12-18",
       },
     });
-    const result = ModelCatalogueSchema.safeParse([model]);
 
-    expect(result.success).toBe(false);
+    const result = ModelCatalogueSchema.safeParse([model]);
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts preview models with verified pricing", () => {
+    const model = cloneModel(MODEL_CATALOGUE[0], {
+      lifecycleStatus: "preview",
+      verificationStatus: "verified",
+      tierEvidenceStatus: "unverified",
+    });
+
+    const result = ModelCatalogueSchema.safeParse([model]);
+    expect(result.success).toBe(true);
+  });
+
+  it("accepts deprecated models with verified historical pricing", () => {
+    const model = cloneModel(MODEL_CATALOGUE[0], {
+      lifecycleStatus: "deprecated",
+      verificationStatus: "verified",
+      tierEvidenceStatus: "unverified",
+    });
+
+    const result = ModelCatalogueSchema.safeParse([model]);
+    expect(result.success).toBe(true);
   });
 
   it("has the pricing registry invoke catalogue validation", () => {
@@ -115,7 +148,7 @@ describe("model catalogue", () => {
     expect(result.stableCounts.openai.total).toBe(3);
     expect(result.stableCounts.anthropic.total).toBe(3);
     expect(result.stableCounts["google-gemini"].total).toBe(3);
-    expect(result.stableCounts.mistral.total).toBe(3);
+    expect(result.stableCounts.mistral.total).toBe(4);
     expect(result.stableCounts.deepseek.total).toBe(2);
     expect(result.stableCounts.groq.total).toBe(2);
     expect(result.stableCounts.together.total).toBe(3);

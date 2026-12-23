@@ -419,6 +419,7 @@ export const WorkloadLineSchema = z.object({
   qualityRequirement: QualityRequirementSchema,
   repeatedInputPrefixSharePercent: percentageSchema,
   batchEligibleSharePercent: percentageSchema,
+  canWaitUpTo24hSharePercent: percentageSchema.default(0),
 });
 
 export const WorkloadCollectionSchema = z
@@ -447,7 +448,58 @@ export const WorkloadCollectionSchema = z
 export const WorkloadInputSchema = z.object({
   workloads: WorkloadCollectionSchema,
 });
+const draftPercentageSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(100)
+  .nullable()
+  .optional();
 
+export const WorkloadDraftRowSchema = z.object({
+  id: z.string().max(128).optional(),
+  name: z.string().max(120).optional(),
+  providerId: z.union([AIProviderIdSchema, z.literal("")]).optional(),
+  modelId: z.string().max(150).optional(),
+
+  monthlyRequestVolume: z
+    .number()
+    .int()
+    .safe()
+    .positive()
+    .max(1_000_000_000)
+    .nullable()
+    .optional(),
+
+  averageInputTokensPerRequest: z
+    .number()
+    .int()
+    .safe()
+    .positive()
+    .max(10_000_000)
+    .nullable()
+    .optional(),
+
+  averageOutputTokensPerRequest: z
+    .number()
+    .int()
+    .safe()
+    .nonnegative()
+    .max(10_000_000)
+    .nullable()
+    .optional(),
+
+  taskType: TaskTypeSchema.optional(),
+  qualityRequirement: QualityRequirementSchema.optional(),
+
+  repeatedInputPrefixSharePercent: draftPercentageSchema,
+  batchEligibleSharePercent: draftPercentageSchema,
+  canWaitUpTo24hSharePercent: draftPercentageSchema,
+});
+
+export const WorkloadDraftInputSchema = z.object({
+  workloads: z.array(WorkloadDraftRowSchema).max(1000),
+});
 export type TaskType = z.infer<typeof TaskTypeSchema>;
 export type QualityRequirement = z.infer<typeof QualityRequirementSchema>;
 export type AIProviderId = z.infer<typeof AIProviderIdSchema>;

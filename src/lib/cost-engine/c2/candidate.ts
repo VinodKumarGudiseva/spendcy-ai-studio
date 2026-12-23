@@ -101,6 +101,7 @@ export type Phase2CandidateRejectionCode =
   | "candidate_zero_pricing_evidence_missing"
   | "candidate_zero_pricing_evidence_invalid"
   | "candidate_pricing_failed"
+  | "candidate_model_metadata_stale"
   | "candidate_not_cheaper";
 
 export interface Phase2CandidateRejection {
@@ -417,7 +418,23 @@ export function evaluateDowngradeCandidate(
     );
   }
   const candidateModel = candidateResolution.model;
-
+    if (
+    candidateResolution.warnings.some(
+      (warning) => warning.code === "provisional_price",
+    )
+  ) {
+    return rejected(
+      input,
+      [{
+        code: "candidate_pricing_unverified",
+        providerId: input.candidateProviderId,
+        modelId: input.candidateModelId,
+        detail:
+          "Candidate pricing is provisional and cannot qualify for an optimization recommendation.",
+      }],
+      replayWarnings,
+    );
+  }
   const metadataResolution = resolveModelMetadata(
     input.metadataRegistry,
     input.candidateProviderId,
@@ -465,7 +482,23 @@ export function evaluateDowngradeCandidate(
       replayWarnings,
     );
   }
+    const staleMetadataWarning = metadataResolution.warnings.find(
+    (warning) => warning.code === "metadata_verification_age_unclassified",
+  );
 
+  if (staleMetadataWarning) {
+    return rejected(
+      input,
+      [{
+        code: "candidate_model_metadata_stale",
+        providerId: input.candidateProviderId,
+        modelId: input.candidateModelId,
+        detail:
+          "Candidate model metadata exceeds the configured verification freshness policy.",
+      }],
+      replayWarnings,
+    );
+  }
   const metadata = metadataResolution.metadata!;
   const warnings: Phase2Warning[] = [...replayWarnings];
   for (const warning of metadataResolution.warnings) {

@@ -58,6 +58,7 @@ const targetWorkload = (
   qualityRequirement: "good_enough",
   repeatedInputPrefixSharePercent: 40,
   batchEligibleSharePercent: 25,
+  canWaitUpTo24hSharePercent: 0,
   ...overrides,
 });
 
@@ -1085,7 +1086,7 @@ describe("C2 Phase 2 single-candidate downgrade evaluation", () => {
     });
   });
 
-  it("metadata verification age warning does not change acceptance", () => {
+    it("rejects candidate metadata beyond the verification freshness policy", () => {
     const result = evaluateDowngradeCandidate(input({
       metadataRegistry: {
         getMetadata: () => candidateMetadata({
@@ -1093,13 +1094,35 @@ describe("C2 Phase 2 single-candidate downgrade evaluation", () => {
         }),
       },
     }));
-    expect(result.status).toBe("accepted");
-    if (result.status !== "accepted") return;
-    expect(result.warnings).toContainEqual(expect.objectContaining({
-      code: "metadata_verification_age_unclassified",
-    }));
-  });
 
+    expect(result).toMatchObject({
+      status: "rejected",
+      reasons: [{ code: "candidate_model_metadata_stale" }],
+    });
+  });
+    it("rejects provisional candidate pricing", () => {
+    const modelIndex = registryHarness.models.findIndex(
+      (model) =>
+        model.providerId === "openai" &&
+        model.id === "gpt-6-luna",
+    );
+
+    expect(modelIndex).toBeGreaterThanOrEqual(0);
+
+    const model = registryHarness.models[modelIndex];
+
+    registryHarness.models[modelIndex] = {
+      ...model,
+      verificationStatus: "provisional",
+    };
+
+    const result = evaluateDowngradeCandidate(input());
+
+    expect(result).toMatchObject({
+      status: "rejected",
+      reasons: [{ code: "candidate_pricing_unverified" }],
+    });
+  });
   it("returns invalid as-of-date as a global error", () => {
     const result = evaluateDowngradeCandidate(input({
       asOfDate: "2026-02-30",
@@ -1149,7 +1172,7 @@ describe("C2 Phase 2 single-candidate downgrade evaluation", () => {
     });
   });
 
-  it("rejects the existing preview candidate mistral-5-nano as inactive", () => {
+  it("accepts the active mistral-5-nano candidate", () => {
     const result = evaluateDowngradeCandidate(input({
       candidateProviderId: "mistral",
       candidateModelId: "mistral-5-nano",
@@ -1176,10 +1199,7 @@ describe("C2 Phase 2 single-candidate downgrade evaluation", () => {
         ],
       },
     }));
-    expect(result).toMatchObject({
-      status: "rejected",
-      reasons: [{ code: "candidate_model_inactive" }],
-    });
+    expect(result.status).toBe("accepted");
   });
 
   it("rejects an isolated deprecated candidate through real C1 lifecycle resolution", () => {

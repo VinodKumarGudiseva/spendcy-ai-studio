@@ -14,6 +14,7 @@ const workload: WorkloadLine = {
   qualityRequirement: "good_enough",
   repeatedInputPrefixSharePercent: 0,
   batchEligibleSharePercent: 0,
+  canWaitUpTo24hSharePercent: 0,
 };
 
 describe("C2 context compatibility", () => {

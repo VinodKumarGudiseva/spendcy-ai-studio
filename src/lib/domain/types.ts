@@ -147,6 +147,11 @@ export interface WorkloadLine {
   qualityRequirement: QualityRequirement;
   repeatedInputPrefixSharePercent: number;
   batchEligibleSharePercent: number;
+  /**
+   * Percentage of monthly requests (0–100 integer) that can wait up to 24 hours.
+   * Distinct from `batchEligibleSharePercent`; defaults to 0 when omitted in WorkloadLineSchema.
+   */
+  canWaitUpTo24hSharePercent?: number;
 }
 
 export type OptimizationStrategy =

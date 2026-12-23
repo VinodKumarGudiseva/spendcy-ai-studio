@@ -27,7 +27,7 @@ function pricingInput(): C4CalculationInput {
   const workload: WorkloadLine = {
     id: "cache-write-fixture", name: "Cache write fixture", providerId: "anthropic", modelId: "claude-fable-5-2",
     monthlyRequestVolume: 10, averageInputTokensPerRequest: 1000, averageOutputTokensPerRequest: 100,
-    taskType: "chat", qualityRequirement: "good_enough", repeatedInputPrefixSharePercent: 40, batchEligibleSharePercent: 20,
+    taskType: "chat", qualityRequirement: "good_enough", repeatedInputPrefixSharePercent: 40, batchEligibleSharePercent: 20, canWaitUpTo24hSharePercent: 0,
   };
   const baselineResult = calculateBaselineCost({ workloads: [workload] });
   if (baselineResult.status !== "success") throw new Error("Fixture C1 baseline did not resolve.");

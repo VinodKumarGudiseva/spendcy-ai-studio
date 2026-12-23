@@ -14,7 +14,7 @@ const haikuVariant: ModelPricingVariant = Object.freeze({
   cachedInputPerMillionTokens: 0.05,
   effectiveAt: "unavailable",
   sourceUrl: "https://platform.claude.com/docs/en/about-claude/pricing",
-  lastVerifiedAt: "2026-12-18",
+  lastVerifiedAt: "2026-12-23",
 });
 
 /** C4-owned model identity and context-pricing snapshot; independent of mutable catalogue objects. */
