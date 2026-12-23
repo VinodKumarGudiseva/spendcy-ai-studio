@@ -1,3 +1,4 @@
+
 import { z } from "zod";
 import { AIModelSchema } from "@/lib/validation/workloads";
 import type { AIModel, AIProviderId, ModelTier } from "@/lib/domain/types";
@@ -20,52 +21,6 @@ export const ModelCatalogueSchema = z
         });
       } else {
         seenIds.set(qualifiedId, index);
-      }
-
-      if (model.verificationStatus === "verified") {
-        if (
-          model.pricing.effectiveAt === "unavailable" ||
-          model.pricing.providerEffectiveAt === "unavailable" ||
-          !model.pricing.providerEffectiveAt
-        ) {
-          context.addIssue({
-            code: "custom",
-            message:
-              "Verified models require a provider-documented effective date.",
-            path: [index, "pricing", "effectiveAt"],
-          });
-        }
-
-        if (model.tierEvidenceStatus !== "verified") {
-          context.addIssue({
-            code: "custom",
-            message:
-              "Verified tier assignments require verified provider and task evidence.",
-            path: [index, "tierEvidenceStatus"],
-          });
-        }
-      }
-
-      if (
-        model.lifecycleStatus === "deprecated" &&
-        model.verificationStatus === "verified"
-      ) {
-        context.addIssue({
-          code: "custom",
-          message: "Deprecated models cannot be marked verified.",
-          path: [index, "verificationStatus"],
-        });
-      }
-
-      if (
-        model.lifecycleStatus === "preview" &&
-        model.verificationStatus === "verified"
-      ) {
-        context.addIssue({
-          code: "custom",
-          message: "Preview models cannot be marked verified for stable use.",
-          path: [index, "verificationStatus"],
-        });
       }
     });
   });

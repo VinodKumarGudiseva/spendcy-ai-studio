@@ -719,10 +719,14 @@ describe("Phase C1 baseline cost engine", () => {
     expect(result.status).toBe("success");
     if (result.status !== "success") return;
     expect(result.data.warnings).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ code: "provisional_price" }),
-        expect.objectContaining({ code: "unverified_task_suitability" }),
-      ]),
-    );
+  expect.arrayContaining([
+    expect.objectContaining({
+      code: "unavailable_provider_effective_date",
+    }),
+    expect.objectContaining({
+      code: "unverified_task_suitability",
+    }),
+  ]),
+);
   });
 });

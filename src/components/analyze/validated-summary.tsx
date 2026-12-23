@@ -1,7 +1,8 @@
+
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Copy, Check } from "lucide-react";
+import { CheckCircle2, Copy, Check, Loader2, ChartNoAxesCombined } from "lucide-react";
 import { toast } from "sonner";
 import type { WorkloadInput } from "@/lib/validation/workloads";
 import {
@@ -21,6 +22,7 @@ const numberFormatter = new Intl.NumberFormat("en-US");
 
 export function ValidatedSummary({ data, onDismiss }: ValidatedSummaryProps) {
   const [copied, setCopied] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
 
   const totalRequests = data.workloads.reduce(
     (sum, item) => sum + item.monthlyRequestVolume,
@@ -35,6 +37,61 @@ export function ValidatedSummary({ data, onDismiss }: ValidatedSummaryProps) {
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
       toast.error("Unable to access clipboard in this browser context.");
+    }
+  }
+
+  async function handleAnalyzeCosts() {
+    if (isAnalyzing) return;
+
+    setIsAnalyzing(true);
+
+    try {
+      const response = await fetch("/api/optimization", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          workloads: data.workloads,
+          meterlineEnabled: false,
+        }),
+      });
+
+      const result: unknown = await response.json();
+
+      if (!response.ok) {
+        const message =
+          typeof result === "object" &&
+          result !== null &&
+          "message" in result &&
+          typeof result.message === "string"
+            ? result.message
+            : "Unable to analyze your workloads. Please try again.";
+
+        throw new Error(message);
+      }
+
+      if (
+        typeof result !== "object" ||
+        result === null ||
+        !("status" in result) ||
+        result.status !== "ok" ||
+        !("reportUrl" in result) ||
+        typeof result.reportUrl !== "string" ||
+        result.reportUrl.length === 0
+      ) {
+        throw new Error("The server returned an invalid analysis response.");
+      }
+
+      toast.success("Cost analysis completed. Opening your report...");
+      window.location.assign(result.reportUrl);
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while analyzing your workloads.",
+      );
+      setIsAnalyzing(false);
     }
   }
 
@@ -75,6 +132,26 @@ export function ValidatedSummary({ data, onDismiss }: ValidatedSummaryProps) {
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
+            onClick={handleAnalyzeCosts}
+            disabled={isAnalyzing || data.workloads.length === 0}
+            className="min-h-10 px-4 sm:min-h-9"
+          >
+            {isAnalyzing ? (
+              <Loader2
+                className="size-3.5 animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <ChartNoAxesCombined
+                className="size-3.5"
+                aria-hidden="true"
+              />
+            )}
+            <span>{isAnalyzing ? "Analyzing costs..." : "Analyze costs"}</span>
+          </Button>
+
+          <Button
+            type="button"
             variant="outline"
             size="sm"
             onClick={handleCopyJson}
@@ -87,11 +164,13 @@ export function ValidatedSummary({ data, onDismiss }: ValidatedSummaryProps) {
             )}
             <span>{copied ? "Copied" : "Copy JSON"}</span>
           </Button>
+
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={onDismiss}
+            disabled={isAnalyzing}
             className="min-h-10 px-3 sm:min-h-9"
           >
             Hide summary
@@ -113,15 +192,21 @@ export function ValidatedSummary({ data, onDismiss }: ValidatedSummaryProps) {
               <th className="px-5 py-3 text-right sm:px-6">Wait &le;24h %</th>
             </tr>
           </thead>
+
           <tbody className="divide-y divide-border/70">
             {data.workloads.map((item) => {
               const provider = getProviderById(item.providerId);
-              const model = getModelByProviderAndId(item.providerId, item.modelId);
+              const model = getModelByProviderAndId(
+                item.providerId,
+                item.modelId,
+              );
+
               return (
                 <tr key={item.id} className="hover:bg-muted/40">
                   <td className="px-5 py-3.5 font-medium text-foreground sm:px-6">
                     {item.name}
                   </td>
+
                   <td className="px-4 py-3.5 text-muted-foreground">
                     <span className="text-foreground">
                       {provider?.name ?? item.providerId}
@@ -129,13 +214,17 @@ export function ValidatedSummary({ data, onDismiss }: ValidatedSummaryProps) {
                     <span aria-hidden="true"> · </span>
                     <span>{model?.name ?? item.modelId}</span>
                   </td>
+
                   <td className="px-4 py-3.5 text-right font-mono tabular-nums text-foreground">
                     {numberFormatter.format(item.monthlyRequestVolume)}
                   </td>
+
                   <td className="px-4 py-3.5 text-right font-mono tabular-nums text-muted-foreground">
-                    {numberFormatter.format(item.averageInputTokensPerRequest)} /{" "}
+                    {numberFormatter.format(item.averageInputTokensPerRequest)}{" "}
+                    /{" "}
                     {numberFormatter.format(item.averageOutputTokensPerRequest)}
                   </td>
+
                   <td className="px-4 py-3.5 text-muted-foreground">
                     <span>{formatTaskTypeLabel(item.taskType)}</span>
                     <span aria-hidden="true"> · </span>
@@ -143,12 +232,15 @@ export function ValidatedSummary({ data, onDismiss }: ValidatedSummaryProps) {
                       {formatQualityRequirementLabel(item.qualityRequirement)}
                     </span>
                   </td>
+
                   <td className="px-4 py-3.5 text-right font-mono tabular-nums text-foreground">
                     {item.repeatedInputPrefixSharePercent}%
                   </td>
+
                   <td className="px-4 py-3.5 text-right font-mono tabular-nums text-foreground">
                     {item.batchEligibleSharePercent}%
                   </td>
+
                   <td className="px-5 py-3.5 text-right font-mono tabular-nums text-foreground sm:px-6">
                     {item.canWaitUpTo24hSharePercent}%
                   </td>
@@ -160,9 +252,11 @@ export function ValidatedSummary({ data, onDismiss }: ValidatedSummaryProps) {
       </div>
 
       <div className="border-t border-border bg-muted/30 px-5 py-3.5 text-xs text-muted-foreground sm:px-6">
-        Input validated against Spendcy&apos;s workload schema with all fields
-        preserved. Cost calculation and optimization analysis are not executed in
-        this intake step.
+        Your workload data is validated before cost analysis. The current
+        analysis calculates baseline costs and applies Meterline committed
+        capacity pricing only when enabled. Model downgrade, routing, caching,
+        and batch optimization remain unavailable until their required
+        verified evidence and configuration are implemented.
       </div>
     </section>
   );

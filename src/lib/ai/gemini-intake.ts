@@ -1,3 +1,4 @@
+import "server-only";
 import { GoogleGenAI, type Interactions } from "@google/genai";
 import {
   WorkloadInputSchema,

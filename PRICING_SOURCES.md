@@ -1,88 +1,106 @@
-# Pricing sources
+# Spendcy pricing sources and model catalogue
 
-This document defines the evidence requirements for Spendcy's future model-pricing registry. It does not contain model prices or populate the model catalogue.
+**Last checked:** 23 December 2026
+**Currency and unit:** USD per million tokens (`USD_PER_MILLION_TOKENS`)
+**Scope:** Public API/serverless prices represented in `src/lib/pricing/models.ts`.
 
-## Official provider pricing documentation
+This document records the model prices currently represented in Spendcy's catalogue. It is not a promise that every model or feature is available to every account, region, endpoint, or service tier. Provider prices can change; re-check the linked official source before relying on a calculation or publishing a new catalogue snapshot.
 
-The following links are official provider sources. They are starting points for future evidence collection and must be checked before a pricing record is accepted.
+## Evidence and status rules
 
-| Provider | Official documentation |
+- Every populated price has an official provider source URL in the corresponding catalogue record.
+- `effectiveAt: "unavailable"` means the provider page did not provide a verified effective date for the price captured here. It does **not** mean the price is pending or zero.
+- `priceCheckedAt` and `lastVerifiedAt` are set to `2026-12-23` for this catalogue audit.
+- `verificationStatus: "provisional"` is retained for the Gemini records and Groq GPT-OSS 20B/Safeguard records by the catalogue's normalization step. Groq GPT-OSS 120B and the other records retain their raw verification status.
+- `tierEvidenceStatus: "unverified"` is deliberately assigned to every catalogue record. The flagship/mid-tier/economical labels are Spendcy classifications, not provider-certified quality rankings.
+- `supported` means the relevant provider documentation supports the feature for the model/service represented. `unverified` means Spendcy has not established model-specific eligibility or pricing. A missing optional numeric price is never interpreted as zero.
+- A numeric cached-input price is a price input, not by itself proof that every prompt can be cached. Cache eligibility, minimum prefix size, retention, cache-write charges, and cache-hit behavior remain provider-specific.
+- Prices from a provider-hosted model are distinct from the upstream model creator's direct API prices. For example, Groq-hosted GPT-OSS and Together-hosted GLM prices are the host provider's prices.
+
+## Official provider sources
+
+| Provider | Official source used by catalogue records |
 |---|---|
-| OpenAI | [OpenAI Platform pricing](https://platform.openai.com/docs/pricing) |
-| Anthropic | [Anthropic API pricing documentation](https://platform.claude.com/docs/en/about-claude/pricing) |
+| OpenAI | [API pricing](https://developers.openai.com/api/docs/pricing) |
+| Anthropic | [API pricing](https://platform.claude.com/docs/en/about-claude/pricing) |
 | Google Gemini | [Gemini Developer API pricing](https://ai.google.dev/gemini-api/docs/pricing) |
-| Mistral | [Mistral API inference pricing](https://docs.mistral.ai/inference/pricing) |
-| DeepSeek | [DeepSeek models and pricing](https://api-docs.deepseek.com/quick_start/pricing) |
-| Groq | [Groq supported models and prices](https://console.groq.com/docs/models) |
-| Together AI | [Together AI general pricing page](https://www.together.ai/pricing), including serverless inference pricing |
+| Mistral | [Inference pricing](https://docs.mistral.ai/inference/pricing) and model-specific model pages |
+| DeepSeek | [API pricing](https://api-docs.deepseek.com/quick_start/pricing) |
+| Groq | [Supported models and prices](https://console.groq.com/docs/models); see also the [prompt caching documentation](https://console.groq.com/docs/prompt-caching) |
+| Together AI | [Serverless models and pricing](https://docs.together.ai/docs/serverless/models) |
 
-Each registry record must point to the official provider source that directly supports the recorded price or explicitly to the provider documentation that proves a feature is unavailable.
+## Model price catalogue
 
-The Google Gemini link was verified as official Gemini Developer API pricing documentation.
+All amounts below are USD per million tokens. `—` means no numeric price is currently populated in the catalogue; it must not be treated as free.
 
-## Required price representation
+| Provider / hosted service | Model ID | Spendcy tier | Standard input | Cached input | Standard output | Batch input | Batch output | Cache writes / variants | Lifecycle / verification |
+|---|---|---|---:|---:|---:|---:|---:|---|---|
+| OpenAI | `gpt-6.3-astra` | Flagship | 8.00 | 0.40 | 40.00 | 4.00 | 20.00 | 10.00 (30m); 20.00 (12h) | Active / verified |
+| OpenAI | `gpt-6.2-sol` | Mid-tier | 2.00 | 0.10 | 10.00 | 1.00 | 5.00 | 2.50 (30m); 5.00 (12h) | Active / verified |
+| OpenAI | `gpt-6-luna` | Economical | 0.10 | 0.01 | 0.50 | 0.05 | 0.25 | 0.125 (30m); 0.25 (12h) | Active / verified |
+| Anthropic | `claude-fable-5-2` | Flagship | 8.00 | 0.20 | 40.00 | 4.00 | 20.00 | 10.00 (5m); 16.00 (1h) | Active / verified |
+| Anthropic | `claude-sonnet-5-5` | Mid-tier | 2.00 | 0.10 | 10.00 | 1.00 | 5.00 | 2.50 (5m); 4.00 (1h) | Active / verified |
+| Anthropic | `claude-haiku-5-5` | Economical | 0.10 | 0.01 | 0.50 | 0.05 | 0.25 | 0.125 (5m); 0.20 (1h); >100k input variant: 0.50 / 2.50 input/output and 0.05 cached input | Active / verified |
+| Google Gemini | `gemini-4-carbon` | Flagship | 4.00 | 0.20 | 20.00 | 2.00 | 10.00 | No cache-write rate represented | Active / provisional |
+| Google Gemini | `gemini-4-neon` | Mid-tier | 3.00 | 0.15 | 15.00 | 1.50 | 7.50 | No cache-write rate represented | Active / provisional |
+| Google Gemini | `gemini-3.5-flash-lite` | Economical | 0.30 | 0.03 | 2.50 | 0.15 | 1.25 | No cache-write rate represented; provider documents storage charges separately | Active / provisional |
+| Mistral | `mistral-large-4` | Flagship | 0.70 | 0.07 | 2.10 | — | — | No cache-write rate represented | Active / verified |
+| Mistral | `mistral-small-4` | Mid-tier | 0.15 | — | 0.60 | — | — | Cache price not populated; capability remains unverified | Active / verified |
+| Mistral | `mistral-5-nano` | Economical | 0.105 | 0.0125 | 0.30 | — | — | No cache-write rate represented | Active / verified |
+| Mistral | `ministral-3-3b-25-12` | Economical | 0.10 | — | 0.10 | — | — | Cache price not populated; model record remains provisional | Active / provisional |
+| DeepSeek | `deepseek-flash` | Mid-tier | 0.15 off-peak; 0.30 peak | 0.003 off-peak; 0.006 peak | 0.60 off-peak; 1.20 peak | — | — | Separate cache-miss and cache-hit variants | Active / verified |
+| DeepSeek | `deepseek-v4-pro` | Flagship | 0.66 off-peak; 1.32 peak | 0.022 off-peak; 0.044 peak | 1.98 off-peak; 3.96 peak | — | — | Separate cache-miss and cache-hit variants | Active / verified |
+| Groq (OpenAI model hosted by Groq) | `openai/gpt-oss-120b` | Flagship | 0.33 | 0.17 | 0.71 | — | — | Prompt caching supported; batch pricing unverified | Active / verified |
+| Groq (OpenAI model hosted by Groq) | `openai/gpt-oss-20b` | Mid-tier | 0.17 | 0.09 | 0.36 | — | — | Prompt caching supported; batch pricing unverified | Active / provisional |
+| Groq (OpenAI model hosted by Groq) | `openai/gpt-oss-safeguard-20b` | Economical | 0.17 | 0.09 | 0.36 | — | — | Prompt caching supported; batch pricing unverified | Preview / provisional |
+| Together AI (Z.ai model hosted by Together) | `zai-org/GLM-5.3` | Flagship | 1.26 | 0.234 | 3.96 | — | — | Cache price represented; batch unverified | Active / verified |
+| Together AI (Z.ai model hosted by Together) | `zai-org/GLM-5.3-Flash` | Mid-tier | 0.15 | 0.03 | 0.50 | — | — | Cache price represented; batch unverified | Active / verified |
+| Together AI (Alibaba model hosted by Together) | `Qwen/Qwen3.5-9B` | Economical | 0.17 | — | 0.25 | — | — | Cache and batch unverified | Active / verified |
 
-Every populated price must be represented numerically as:
+## Provider-specific qualifications
 
-- Currency: `USD`
-- Unit: `USD_PER_MILLION_TOKENS`
+### OpenAI
 
-Input and output prices must be stored separately. Provider documentation may use another display format, but registry values must be normalized to USD per million tokens before use.
+The catalogue includes the standard, cached-input, cache-write-duration, and batch rates shown in the official pricing source for the listed model IDs. Cache-write durations are kept distinct; the 30-minute and 12-hour rates must not be blended. OpenAI's background processing discounts are not represented as batch prices and are not inferred from a workload's ability to wait up to 24 hours.
 
-No price may be inferred from a package, screenshot, blog post, reseller, or approximate provider statement. No missing or unavailable price may be converted to zero.
+### Anthropic
 
-## Mandatory provenance
+Prompt-cache writes are duration-sensitive and are recorded separately. Haiku's over-100,000-token input pricing is represented as a separate context-length billing variant. Do not apply the base Haiku rate to prompts in that context range. The base record's batch rates should not be assumed to apply to a context-length variant unless the corresponding variant data explicitly includes them.
 
-Every populated model pricing record requires:
+### Google Gemini
 
-- Official source URL
-- Provider-documented effective date, or `unavailable`
-- Price-check date
-- Last verified date
+The catalogue records standard, cached-input, and batch prices where present in the provider pricing documentation. Gemini cache storage charges are separate from cached-token read prices; the current pricing type does not represent a token-hour storage charge, so the cost engine must not imply that the cached-input rate is the complete cost of using explicit context caching. Gemini model verification remains provisional in the catalogue normalization step pending the project's model-ID and tier evidence review.
 
-The effective date must come from the official source or be marked pending until it can be verified. A page-visit date alone is not an effective date. The last verified date is the date Spendcy personnel or an automated process checked the official source and confirmed that the record matches it.
+### Mistral
 
-## Pricing modes that must be documented
+Mistral-hosted model pricing is not interchangeable with the same upstream model hosted by another provider. Mistral Small 4 and Ministral 3 (3B) have no cached-input price populated in this snapshot. Do not interpret the missing values as zero or as proof that caching is unsupported. The Mistral 5 Nano record is active; the official pricing page lists it among generally available models.
 
-For each model and billing variant, document:
+### DeepSeek
 
-- **Standard input:** USD per million input tokens.
-- **Standard output:** USD per million output tokens.
-- **Cache reads:** Cached input price in USD per million tokens, if offered.
-- **Cache writes:** Each applicable cache-write rate and any duration or condition that causes it to differ.
-- **Batch input:** Batch input price in USD per million tokens, if offered.
-- **Batch output:** Batch output price in USD per million tokens, if offered.
-- **Service tiers:** Standard, priority, provisioned, flex, batch, or other tier names only when officially documented.
-- **Context-length thresholds:** Separate prices where provider pricing changes at a context length.
-- **Peak/off-peak pricing:** Distinct prices and the provider's documented schedule.
-- **Region or deployment differences:** Region, API, or hosted-service variants that change price.
-- **Feature eligibility:** Required account tier, free-tier limits, or conditions attached to a price.
+Peak/off-peak cache-miss and cache-hit prices are separate billing variants. The schedule is provider-defined and time-zone-sensitive; the application must not select a variant without a trustworthy clock and the documented provider schedule. Batch prices are not populated. Do not treat the standard top-level price as a substitute for selecting the applicable billing variant.
 
-Provider cache mechanisms differ. Cache-write prices must not be merged or assumed to be uniform across cache durations or conditions.
+### Groq
 
-Different provider billing variants must be represented as distinct pricing records when their rates differ. A service tier, context-length range, peak/off-peak schedule, region, or deployment variant may not be combined with another variant unless the provider documents identical rates and billing conditions.
+Groq's listed GPT-OSS models are OpenAI-created models served through Groq. The rates in this table are Groq-hosted rates, not OpenAI API rates. Groq documents prompt caching and cached-input prices for the three listed GPT-OSS models. Batch processing remains unverified in this catalogue; no batch price is invented. The Safeguard 20B record remains preview.
 
-## Zero-cost and missing-data rules
+### Together AI
 
-The registry must distinguish:
+The GLM and Qwen rates are Together-hosted serverless rates. They must not be substituted with Z.ai or Alibaba direct API prices. Cache prices are populated only for the two GLM records in this snapshot; batch prices remain unverified.
 
-- `unsupported`: The provider officially documents that the feature is unavailable.
-- `unverified`: Spendcy has not found and verified the provider documentation.
-- `not offered for this model`: Provider documentation does not apply this pricing feature to the model.
-- `missing optional price`: No verified numeric price exists.
+## Missing data and cost-engine behavior
 
-Missing prices, unsupported features, and unverified data must never be silently interpreted as zero. Cost calculations must reject or explicitly exclude records whose required pricing information is missing until separate, verified inputs are available.
+1. A missing optional price (`—`) is not zero.
+2. Do not calculate cache savings unless the workload's cacheable-token share and provider/model cache eligibility are both established.
+3. Do not calculate batch savings unless the model's batch eligibility, batch price, and workload wait eligibility are all established.
+4. Do not combine cache and batch discounts unless the provider documents that the combination is allowed and the pricing model can represent the combined billing semantics.
+5. Do not compare hosted-provider rates with upstream direct-provider rates as though they were the same service.
+6. Keep model tier evidence separate from price verification. A verified price does not establish that a model is quality-equivalent to another model.
+7. Keep provider-effective dates as `unavailable` unless the provider explicitly documents an effective date. Do not replace this with the date Spendcy checked the page.
 
-## Pending verification table
+## Audit notes
 
-**PENDING VERIFICATION — NO PRICES OR EFFECTIVE DATES ARE ASSIGNED.**
-
-| Provider | Model ID | Standard input price (USD/M tokens) | Standard output price (USD/M tokens) | Cache-read price (USD/M tokens) | Cache-write price (USD/M tokens) | Cache-write duration/condition | Batch input price (USD/M tokens) | Batch output price (USD/M tokens) | Service/billing tier | Context-length pricing variant | Peak/off-peak variant | Region/deployment variant | Official source URL | Effective date | Last verified date | Verification status |
-|---|---|---:|---:|---:|---:|---|---:|---:|---|---|---|---|---|---|---|---|
-| OpenAI | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Unverified |
-| Anthropic | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Unverified |
-| Google Gemini | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Unverified |
-| Mistral | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Unverified |
-| DeepSeek | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Unverified |
-| Groq | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Unverified |
-| Together AI | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Pending | Unverified |
+- Catalogue records are checked as of **2026-12-23**.
+- No provider-effective date is asserted in this snapshot; records use `effectiveAt: "unavailable"`.
+- The catalogue contains 21 model records across seven provider/service categories.
+- All Spendcy model tiers remain evidence-unverified. The tier labels are provisional product classifications until backed by model-quality evidence in `MODEL_TIERS.md`.
+- This document and the TypeScript catalogue must be updated together whenever a price, model lifecycle, provider capability, or verification status changes.

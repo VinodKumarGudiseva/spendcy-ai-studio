@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
-import { WorkloadBuilder } from "@/components/analyze/workload-builder";
+import { AnalyzeWorkspace } from "@/components/analyze/analyze-workspace";
 
 export const metadata: Metadata = {
   title: "Analyze Workloads",
@@ -40,13 +40,13 @@ export default function AnalyzePage() {
             Build your workload profile
           </h1>
           <p className="mt-3 text-base leading-7 text-muted-foreground">
-            Enter each AI workload you run with its model, monthly usage,
-            quality target, and scheduling flexibility. Changes save
-            automatically in this browser.
+            Describe your AI workloads in plain English or enter them manually.
+            Review extracted details before importing them. Your workload drafts
+            sync securely to the cloud, with browser storage available for recovery.
           </p>
         </div>
 
-        <WorkloadBuilder />
+        <AnalyzeWorkspace />
       </main>
     </div>
   );

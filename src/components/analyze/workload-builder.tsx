@@ -1,6 +1,11 @@
 "use client";
-
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useFieldArray, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -37,7 +42,11 @@ import {
   type WorkloadFormOutputValues,
 } from "@/components/analyze/workload-row-card";
 import { ValidatedSummary } from "@/components/analyze/validated-summary";
-
+import {
+  prepareWorkloadsForImport,
+  type AiReviewWorkloadDraft,
+  type WorkloadImportResult,
+} from "@/lib/ai/intake-client";
 const numberFormatter = new Intl.NumberFormat("en-US");
 
 function subscribeNoop() {
@@ -102,8 +111,18 @@ function BuilderSkeleton() {
     </div>
   );
 }
+export type WorkloadDraftImporter = (
+  drafts: ReadonlyArray<AiReviewWorkloadDraft>,
+) => WorkloadImportResult;
 
-export function WorkloadBuilder() {
+interface WorkloadBuilderProps {
+  onRegisterImporter?: (importer: WorkloadDraftImporter | null) => void;
+  onWorkloadCountChange?: (count: number) => void;
+}
+export function WorkloadBuilder({
+  onRegisterImporter,
+  onWorkloadCountChange,
+}: WorkloadBuilderProps) {
   const isHydrated = useSyncExternalStore(
     subscribeNoop,
     getClientSnapshot,
@@ -138,6 +157,7 @@ export function WorkloadBuilder() {
     reset,
     getValues,
     setValue,
+    clearErrors,
     formState: { errors, submitCount },
   } = form;
 
@@ -147,7 +167,57 @@ export function WorkloadBuilder() {
   });
 
   const watchedWorkloads = useWatch({ control, name: "workloads" });
+  const importWorkloadDrafts = useCallback(
+  (drafts: ReadonlyArray<AiReviewWorkloadDraft>): WorkloadImportResult => {
+    const existingWorkloads = getValues("workloads") ?? [];
 
+    const preparation = prepareWorkloadsForImport({
+      drafts,
+      existingWorkloads,
+    });
+
+    if (preparation.imported.length > 0) {
+      preparation.imported.forEach((workload) => {
+        append(workload);
+      });
+
+      clearErrors("workloads");
+      setValidatedData(null);
+
+      toast.success(
+        `Imported ${preparation.imported.length} ${
+          preparation.imported.length === 1 ? "workload" : "workloads"
+        } into the workload builder.`,
+      );
+    }
+
+    if (preparation.rejected.length > 0) {
+      toast.warning(
+        `${preparation.rejected.length} selected ${
+          preparation.rejected.length === 1 ? "workload was" : "workloads were"
+        } not imported. Review the reported issues.`,
+      );
+    }
+
+    return {
+      importedCount: preparation.imported.length,
+      importedIds: preparation.imported.map((workload) => workload.id),
+      rejected: preparation.rejected,
+    };
+  },
+  [append, clearErrors, getValues],
+);
+  useEffect(() => {
+  onRegisterImporter?.(importWorkloadDrafts);
+
+  return () => {
+    onRegisterImporter?.(null);
+  };
+}, [onRegisterImporter, importWorkloadDrafts]);
+
+useEffect(() => {
+  onWorkloadCountChange?.(watchedWorkloads?.length ?? 0);
+}, [watchedWorkloads, onWorkloadCountChange]);
   const lastSavedJsonRef = useRef<string | null>(null);
   const cloudSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cloudSaveQueueRef = useRef<Promise<void>>(Promise.resolve());

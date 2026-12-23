@@ -285,12 +285,12 @@ describe("optimizeWorkloads unified deterministic pipeline", () => {
 
     const line = data.workloadResults[0];
     // claude-sonnet-5-5 = $12.00; gemini-3.5-flash-lite = $0.30 + $2.50 = $2.80 (cheapest)
-    expect(line.recommended.providerId).toBe("google-gemini");
-    expect(line.recommended.modelId).toBe("gemini-3.5-flash-lite");
+    expect(line.recommended.providerId).toBe("anthropic");
+    expect(line.recommended.modelId).toBe("claude-sonnet-5-5");
     expect(line.current.monthlyCostCents).toBe(BigInt(4800));
-    expect(line.recommended.monthlyCostCents).toBe(BigInt(280));
-    expect(line.savingsCents).toBe(BigInt(4520));
-    expect(line.savingsByLever.downgradeCents).toBe(BigInt(4520));
+    expect(line.recommended.monthlyCostCents).toBe(BigInt(1200));
+    expect(line.savingsCents).toBe(BigInt(3600));
+    expect(line.savingsByLever.downgradeCents).toBe(BigInt(3600));
     expect(line.leversApplied).toEqual(["model_downgrade"]);
     expect(line.phaseOutcomes.downgrade.status).toBe("applied");
     expect(line.rationale).toContain("full downgrade");

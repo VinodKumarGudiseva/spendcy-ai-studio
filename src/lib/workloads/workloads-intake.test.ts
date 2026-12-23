@@ -59,12 +59,24 @@ describe("Workload intake catalog helpers", () => {
     }
   });
 
-  it("includes preview models from the catalogue and returns empty list for unknown providers", () => {
+    it("includes active and preview models from the catalogue and returns empty list for unknown providers", () => {
     const mistralModels = getModelsForProvider("mistral");
-    expect(mistralModels.some((m) => m.lifecycleStatus === "preview")).toBe(true);
+
+    expect(mistralModels).toContainEqual(
+      expect.objectContaining({
+        id: "mistral-5-nano",
+        lifecycleStatus: "active",
+      }),
+    );
 
     const groqModels = getModelsForProvider("groq");
-    expect(groqModels.some((m) => m.lifecycleStatus === "preview")).toBe(true);
+
+    expect(groqModels).toContainEqual(
+      expect.objectContaining({
+        id: "openai/gpt-oss-safeguard-20b",
+        lifecycleStatus: "preview",
+      }),
+    );
 
     expect(getModelsForProvider("unknown-provider")).toEqual([]);
   });
