@@ -456,6 +456,12 @@ function serializeWorkloadResult(
   };
 }
 
+export const RECOMMENDATION_TRANSPARENCY_NOTE =
+  "Only the primary recommendation is displayed because verified evidence for alternative recommendations is not currently available.";
+
+export const PROVISIONAL_ESTIMATE_DISCLAIMER =
+  `All figures are deterministic estimates based on submitted workload assumptions and Spendcy's catalogue prices, which are provisional pending provider effective-date verification and independent model-tier evaluation. ${RECOMMENDATION_TRANSPARENCY_NOTE} Actual provider bills may differ with token distribution, caching behavior, service tiers, and pricing updates.`;
+
 /**
  * Converts a successful `optimizeWorkloads` result into a strict, JSON-safe
  * `PublicReportData` snapshot without losing exact integer-cent precision.
@@ -530,8 +536,7 @@ export function serializeOptimizationResult(
       ...data.warnings.map(serializeWarning),
       ...unavailablePhaseWarnings,
     ],
-    estimateDisclaimer:
-      "All figures are deterministic estimates based on submitted workload assumptions and the pricing evidence available in Spendcy's catalogue. Prices may be provisional or subject to verification, as indicated above. Actual provider bills may vary with token distribution, caching behavior, service tiers, and pricing updates.",
+    estimateDisclaimer: PROVISIONAL_ESTIMATE_DISCLAIMER,
   };
 
   // Validate against the strict public schema before persisting or returning.

@@ -8,12 +8,19 @@ import {
   type ReportsInsertPayload,
   getPublishedReportBySlug,
 } from "@/lib/reports/repository";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   OPTIMIZATION_MAX_BODY_BYTES,
+  PROVISIONAL_ESTIMATE_DISCLAIMER,
+  RECOMMENDATION_TRANSPARENCY_NOTE,
   REPORT_SLUG_PATTERN,
   serializeOptimizationResult,
 } from "@/lib/reports/schema";
 import { buildReportMetadata } from "@/lib/reports/metadata";
+import { PROVIDERS } from "@/lib/pricing/providers";
+import { ReportView, resolveProviderLabel } from "@/components/report/report-view";
+import { extractOptimizationErrorMessage } from "@/components/analyze/validated-summary";
 
 function createJsonRequest(
   body: unknown,
@@ -524,5 +531,212 @@ describe("GET /api/reports/[slug]", () => {
     const missingMeta = buildReportMetadata({ status: "not_found" }, "missing_slug_01234567890", {});
     expect(missingMeta.title).toBe("Report Not Available");
     expect(missingMeta.robots).toEqual({ index: false, follow: false });
+  });
+});
+
+describe("Report correctness and transparency regressions", () => {
+  it("resolves all seven canonical provider IDs from src/lib/pricing/providers.ts", () => {
+    const expectedIds = [
+      "openai",
+      "anthropic",
+      "google-gemini",
+      "mistral",
+      "deepseek",
+      "groq",
+      "together",
+    ];
+    expect(PROVIDERS.map((p) => p.id)).toEqual(expectedIds);
+
+    for (const provider of PROVIDERS) {
+      const resolved = resolveProviderLabel(provider.id);
+      expect(resolved).toBe(provider.name);
+      expect(resolved).not.toBe(provider.id);
+    }
+
+    expect(resolveProviderLabel("google-gemini")).toBe("Google Gemini");
+    expect(resolveProviderLabel("unknown-provider")).toBe("unknown-provider");
+  });
+
+  it("includes provisional pricing and primary-only recommendation disclosures in serialized reports and metadata", () => {
+    const engineResult = optimizeWorkloads({
+      workloads: [buildValidWorkload()],
+      meterline: { enabled: false },
+    });
+    if (engineResult.status !== "success") {
+      throw new Error("Expected valid default workload to optimize cleanly.");
+    }
+
+    const baselineReportData = serializeOptimizationResult(engineResult.data, {
+      meterlineEnabled: false,
+      generatedAt: "2026-12-21T12:00:00.000Z",
+    });
+
+    expect(baselineReportData.estimateDisclaimer).toBe(
+      PROVISIONAL_ESTIMATE_DISCLAIMER,
+    );
+    expect(baselineReportData.estimateDisclaimer).toContain("provisional");
+    expect(baselineReportData.estimateDisclaimer).toContain(
+      "effective-date verification",
+    );
+    expect(baselineReportData.estimateDisclaimer).toContain(
+      "independent model-tier evaluation",
+    );
+    expect(baselineReportData.estimateDisclaimer).toContain(
+      RECOMMENDATION_TRANSPARENCY_NOTE,
+    );
+    expect(baselineReportData.estimateDisclaimer).toContain(
+      "Actual provider bills may differ",
+    );
+
+    const baselineMeta = buildReportMetadata(
+      {
+        status: "found",
+        report: {
+          slug: "baseline_meta_slug_01234567890123",
+          title: "Baseline Spend Report",
+          status: "published",
+          createdAt: "2026-12-21T12:00:00.000Z",
+          expiresAt: null,
+          workloadCount: 1,
+          reportData: baselineReportData,
+        },
+      },
+      "baseline_meta_slug_01234567890123",
+      {},
+    );
+    expect(baselineMeta.description).toContain("provisional catalogue pricing");
+    expect(baselineMeta.description).toContain("effective-date verification");
+    expect(baselineMeta.description).toContain(
+      "independent model-tier evaluation",
+    );
+    expect(baselineMeta.description).not.toMatch(/verified pricing/i);
+
+    const meterlineResult = optimizeWorkloads({
+      workloads: [buildValidWorkload()],
+      meterline: { enabled: true },
+    });
+    if (meterlineResult.status !== "success") {
+      throw new Error("Expected Meterline workload to optimize cleanly.");
+    }
+    const savingsReportData = serializeOptimizationResult(meterlineResult.data, {
+      meterlineEnabled: true,
+      generatedAt: "2026-12-21T12:00:00.000Z",
+    });
+    const savingsMeta = buildReportMetadata(
+      {
+        status: "found",
+        report: {
+          slug: "savings_meta_slug_012345678901234",
+          title: "Savings Spend Report",
+          status: "published",
+          createdAt: "2026-12-21T12:00:00.000Z",
+          expiresAt: null,
+          workloadCount: 1,
+          reportData: savingsReportData,
+        },
+      },
+      "savings_meta_slug_012345678901234",
+      {},
+    );
+    expect(savingsMeta.description).toContain("provisional catalogue pricing");
+    expect(savingsMeta.description).toContain("effective-date verification");
+    expect(savingsMeta.description).toContain(
+      "independent model-tier evaluation",
+    );
+  });
+
+  it("renders canonical Google Gemini label, provisional pricing disclosure, and recommendation transparency in ReportView", () => {
+    const workload = buildValidWorkload();
+    const engineResult = optimizeWorkloads({
+      workloads: [workload],
+      meterline: { enabled: false },
+    });
+    if (engineResult.status !== "success") {
+      throw new Error("Expected valid default workload to optimize cleanly.");
+    }
+    const serialized = serializeOptimizationResult(engineResult.data, {
+      meterlineEnabled: false,
+      generatedAt: "2026-12-21T12:00:00.000Z",
+    });
+    const geminiReportData = {
+      ...serialized,
+      workloadResults: serialized.workloadResults.map((item) => ({
+        ...item,
+        current: { ...item.current, providerId: "google-gemini" as const },
+        recommended: {
+          ...item.recommended,
+          providerId: "google-gemini" as const,
+        },
+      })),
+    };
+
+    const html = renderToStaticMarkup(
+      createElement(ReportView, {
+        report: {
+          slug: "render_check_slug_012345678901234",
+          title: "Gemini Workload Report",
+          status: "published",
+          createdAt: "2026-12-21T12:00:00.000Z",
+          expiresAt: null,
+          workloadCount: 1,
+          reportData: geminiReportData,
+        },
+      }),
+    );
+
+    expect(html).toContain("Google Gemini");
+    expect(html).not.toContain(">google-gemini<");
+    expect(html).not.toContain("Only phases backed by verified server data");
+    expect(html).toContain("provisional pending provider effective-date verification");
+    expect(html).toContain(RECOMMENDATION_TRANSPARENCY_NOTE);
+    expect(html).toContain("Actual provider bills may differ");
+  });
+
+  it("extracts optimization API { status: 'error', error: ... } messages safely", () => {
+    expect(
+      extractOptimizationErrorMessage({
+        status: "error",
+        error: "Report storage is not configured on the server.",
+      }),
+    ).toBe("Report storage is not configured on the server.");
+
+    expect(
+      extractOptimizationErrorMessage({
+        status: "error",
+        error: "   Invalid optimization request payload.   ",
+      }),
+    ).toBe("Invalid optimization request payload.");
+
+    expect(
+      extractOptimizationErrorMessage({
+        message: "Fallback message field.",
+      }),
+    ).toBe("Fallback message field.");
+
+    expect(
+      extractOptimizationErrorMessage({
+        status: "error",
+        error: " ",
+        message: "Optimization failed because of invalid input.",
+      }),
+    ).toBe("Optimization failed because of invalid input.");
+
+    expect(extractOptimizationErrorMessage({ status: "error", error: "   " })).toBe(
+      "Unable to analyze your workloads. Please try again.",
+    );
+    expect(extractOptimizationErrorMessage(null)).toBe(
+      "Unable to analyze your workloads. Please try again.",
+    );
+    expect(extractOptimizationErrorMessage("raw text")).toBe(
+      "Unable to analyze your workloads. Please try again.",
+    );
+
+    const overlyLong = "E".repeat(400);
+    const extracted = extractOptimizationErrorMessage({
+      status: "error",
+      error: overlyLong,
+    });
+    expect(extracted.length).toBe(300);
+    expect(extracted.endsWith("…")).toBe(true);
   });
 });

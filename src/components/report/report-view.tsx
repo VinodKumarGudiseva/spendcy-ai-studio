@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { ArrowLeft, AlertCircle, ArrowUpRight, Info } from "lucide-react";
 import type { PublicReportDto } from "@/lib/reports/schema";
+import { RECOMMENDATION_TRANSPARENCY_NOTE } from "@/lib/reports/schema";
+import { PROVIDERS } from "@/lib/pricing/providers";
 import { ShareReportButton } from "@/components/report/share-report-button";
 import { LeadCaptureForm } from "@/components/report/lead-capture-form";
+
 const LEVER_LABELS: Readonly<Record<string, string>> = {
   model_downgrade: "Model downgrade",
   model_routing: "Model routing",
@@ -12,11 +15,13 @@ const LEVER_LABELS: Readonly<Record<string, string>> = {
   meterline_committed_capacity: "Meterline committed capacity (20%)",
 };
 
-const PROVIDER_LABELS: Readonly<Record<string, string>> = {
-  openai: "OpenAI",
-  anthropic: "Anthropic",
-  google: "Google",
-};
+const CANONICAL_PROVIDER_LABELS: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(PROVIDERS.map((provider) => [provider.id, provider.name])),
+);
+
+export function resolveProviderLabel(providerId: string): string {
+  return CANONICAL_PROVIDER_LABELS[providerId] ?? providerId;
+}
 
 function formatDateUtc(iso: string): string {
   const parsed = Date.parse(iso);
@@ -75,7 +80,7 @@ function computeBarPercent(partCentsRaw: string, totalCentsRaw: string): number 
 }
 
 function providerLabel(providerId: string): string {
-  return PROVIDER_LABELS[providerId] ?? providerId;
+  return resolveProviderLabel(providerId);
 }
 
 function meterlineStatusSummary(
@@ -154,7 +159,7 @@ export function ReportView({ report }: ReportViewProps) {
     {
       name: "Baseline cost calculation",
       status: "Executed",
-      note: "All figures are deterministic estimates based on submitted workload assumptions and the pricing evidence available in Spendcy's catalogue. Prices may be provisional or subject to verification, as indicated above. Actual provider bills may vary with token distribution, caching behavior, service tiers, and pricing updates.",
+      note: "Deterministic estimates based on submitted workload assumptions and provisional catalogue prices pending provider effective-date verification and independent model-tier evaluation. Actual provider bills may differ.",
     },
     {
       name: "Model downgrade evaluation (C2)",
@@ -363,7 +368,9 @@ export function ReportView({ report }: ReportViewProps) {
               Evaluation coverage
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
-              Only phases backed by verified server data were executed.
+              Only configured calculation phases were executed. Catalogue prices
+              are provisional pending provider effective-date verification and
+              independent model-tier evaluation.
             </p>
 
             <dl className="mt-5 divide-y divide-border">
@@ -406,6 +413,9 @@ export function ReportView({ report }: ReportViewProps) {
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
               Monthly estimates per workload comparing current model configuration against the engine recommendation.
+            </p>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              {RECOMMENDATION_TRANSPARENCY_NOTE}
             </p>
           </div>
 

@@ -19,6 +19,29 @@ interface ValidatedSummaryProps {
 }
 
 const numberFormatter = new Intl.NumberFormat("en-US");
+const DEFAULT_OPTIMIZATION_ERROR_MESSAGE =
+  "Unable to analyze your workloads. Please try again.";
+const MAX_OPTIMIZATION_ERROR_LENGTH = 300;
+
+export function extractOptimizationErrorMessage(result: unknown): string {
+  if (typeof result === "object" && result !== null) {
+    const errorText =
+      "error" in result && typeof result.error === "string"
+        ? result.error.trim()
+        : "";
+    const messageText =
+      "message" in result && typeof result.message === "string"
+        ? result.message.trim()
+        : "";
+    const candidate = errorText.length > 0 ? errorText : messageText;
+    if (candidate.length > 0) {
+      return candidate.length > MAX_OPTIMIZATION_ERROR_LENGTH
+        ? `${candidate.slice(0, MAX_OPTIMIZATION_ERROR_LENGTH - 1)}…`
+        : candidate;
+    }
+  }
+  return DEFAULT_OPTIMIZATION_ERROR_MESSAGE;
+}
 
 export function ValidatedSummary({ data, onDismiss }: ValidatedSummaryProps) {
   const [copied, setCopied] = useState(false);
@@ -57,18 +80,15 @@ export function ValidatedSummary({ data, onDismiss }: ValidatedSummaryProps) {
         }),
       });
 
-      const result: unknown = await response.json();
+      let result: unknown = null;
+      try {
+        result = await response.json();
+      } catch {
+        result = null;
+      }
 
       if (!response.ok) {
-        const message =
-          typeof result === "object" &&
-          result !== null &&
-          "message" in result &&
-          typeof result.message === "string"
-            ? result.message
-            : "Unable to analyze your workloads. Please try again.";
-
-        throw new Error(message);
+        throw new Error(extractOptimizationErrorMessage(result));
       }
 
       if (
@@ -253,10 +273,12 @@ export function ValidatedSummary({ data, onDismiss }: ValidatedSummaryProps) {
 
       <div className="border-t border-border bg-muted/30 px-5 py-3.5 text-xs text-muted-foreground sm:px-6">
         Your workload data is validated before cost analysis. The current
-        analysis calculates baseline costs and applies Meterline committed
-        capacity pricing only when enabled. Model downgrade, routing, caching,
-        and batch optimization remain unavailable until their required
-        verified evidence and configuration are implemented.
+        analysis calculates baseline estimates using provisional catalogue
+        prices pending provider effective-date verification and independent
+        model-tier evaluation, and applies Meterline committed capacity pricing
+        only when enabled. Only the primary recommendation is displayed because
+        verified evidence for alternative recommendations is not currently
+        available. Actual provider bills may differ.
       </div>
     </section>
   );

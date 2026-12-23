@@ -42,8 +42,8 @@ export function buildReportMetadata(
   const hasSavings = BigInt(reportData.totalSavingsCents) > BigInt(0);
 
   const description = hasSavings
-    ? `${workloadLabel}: ${reportData.baselineMonthlyCostUsd}/mo baseline to ${reportData.finalMonthlyCostUsd}/mo estimated (${reportData.totalSavingsUsd}/mo, ${reportData.savingsPercent} savings).`
-    : `${workloadLabel}: ${reportData.baselineMonthlyCostUsd}/mo estimated baseline spend calculated using the pricing evidence available in Spendcy's catalogue, which may include provisional prices.`
+    ? `${workloadLabel}: ${reportData.baselineMonthlyCostUsd}/mo baseline to ${reportData.finalMonthlyCostUsd}/mo estimated (${reportData.totalSavingsUsd}/mo, ${reportData.savingsPercent} savings) using provisional catalogue pricing pending provider effective-date verification and independent model-tier evaluation.`
+    : `${workloadLabel}: ${reportData.baselineMonthlyCostUsd}/mo estimated baseline spend using provisional catalogue pricing pending provider effective-date verification and independent model-tier evaluation.`;
 
   const origin = resolveAppOrigin(env);
   const { shareUrl } = buildPublicReportUrl(slug, origin);
